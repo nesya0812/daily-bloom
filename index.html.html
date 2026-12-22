@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Bloom</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#6b8e78" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <style>
+    :root {
+      --bg: #f6f7f2;
+      --card: #ffffff;
+      --ink: #223029;
+      --muted: #5d6e65;
+      --accent: #6b8e78;
+      --accent-soft: #e6efe9;
+      --border: #dfe7e1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding-bottom: 84px;
+    }
+    .app { max-width: 520px; margin: 0 auto; padding: 16px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .btn {
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 14px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-ghost {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .check-item:last-child { border-bottom: 0; }
+    input[type="text"], input[type="number"], input[type="date"], textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font: inherit;
+      background: #fff;
+      margin-top: 6px;
+    }
+    .nav {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 6px;
+    }
+    .nav button {
+      background: none;
+      border: 0;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 10px;
+    }
+    .nav button.active { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+    .hidden { display: none; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .timer-num { font-size: 32px; font-weight: 700; text-align: center; margin: 8px 0; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div>
+        <h2 style="margin:0;">Daily Bloom</h2>
+        <div class="muted" id="syncStatus">Menyiapkan sinkronisasi...</div>
+      </div>
+      <span class="badge" id="glowScore">Skor 0%</span>
+    </div>
+
+    <!-- TAB 1: BERANDA -->
+    <section id="tab-home">
+      <div class="card">
+        <div class="row">
+          <strong>Air Putih Hari Ini</strong>
+          <span id="waterText">0 / 8 gelas</span>
+        </div>
+        <div class="row" style="margin-top:12px;">
+          <button class="btn-ghost" onclick="changeWater(-1)">-1</button>
+          <button class="btn" onclick="changeWater(1)">+1 Gelas</button>
+        </div>
+      </div>
+      <div class="card">
+        <strong>Ringkasan Siklus</strong>
+        <p class="muted" id="homeCycleSummary" style="margin:6px 0 0;">Atur HPHT di tab Siklus untuk melihat estimasi ovulasi & haid.</p>
+      </div>
+    </section>
+
+    <!-- TAB 2: SKINCARE -->
+    <section id="tab-skincare" class="hidden">
+      <div class="card">
+        <strong>Skincare Harian</strong>
+        <div id="skincareList"></div>
+        <div class="row" style="margin-top:10px;">
+          <input type="text" id="newSkincare" placeholder="Tambah langkah (mis. Sunscreen)" style="margin-top:0;" />
+          <button class="btn" onclick="addTask('skincare', 'newSkincare')">Tambah</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: GERAK & FACE YOGA -->
+    <section id="tab-move" class="hidden">
+      <div class="card">
+        <strong>Olahraga & Face Yoga</strong>
+        <div id="moveList"></div>
+        <div class="row" style="margin-top:10px;">
+          <input type="text" id="newMove" placeholder="Tambah gerak (mis. Jawline release)" style="margin-top:0;" />
+          <button class="btn" onclick="addTask('move', 'newMove')">Tambah</button>
+        </div>
+      </div>
+      <div class="card">
+        <strong>Timer Face Yoga / Gerak</strong>
+        <div class="timer-num" id="timerDisplay">03:00</div>
+        <div class="row">
+          <button class="btn-ghost" onclick="setTimer(180)">3 Menit</button>
+          <button class="btn-ghost" onclick="setTimer(300)">5 Menit</button>
+          <button class="btn" id="timerBtn" onclick="toggleTimer()">Mulai</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: OTAK -->
+    <section id="tab-brain" class="hidden">
+      <div class="card">
+        <div class="row">
+          <strong>Asupan Motivasi</strong>
+          <button class="btn-ghost" onclick="nextQuote()">Ganti</button>
+        </div>
+        <p id="quoteText" style="margin:10px 0 0;">"Konsistensi kecil setiap hari jauh lebih kuat daripada ledakan semangat sesaat."</p>
+      </div>
+      <div class="card">
+        <strong>Response Training</strong>
+        <p class="muted" style="margin:4px 0 0;">Latihan merespons tekanan atau kritik dengan tenang.</p>
+        <textarea id="responseNote" rows="4" placeholder="Tulis respons terbaik versimu hari ini..." oninput="saveState()"></textarea>
+      </div>
+    </section>
+
+    <!-- TAB 5: SIKLUS -->
+    <section id="tab-cycle" class="hidden">
+      <div class="card">
+        <strong>Kalkulator Siklus & Ovulasi</strong>
+        <label class="muted">Tanggal Hari Pertama Haid Terakhir (HPHT)
+          <input type="date" id="cycleStart" onchange="updateCycle()" />
+        </label>
+        <label class="muted" style="display:block; margin-top:10px;">Durasi Siklus Rata-rata (hari)
+          <input type="number" id="cycleLength" value="28" min="20" max="45" onchange="updateCycle()" />
+        </label>
+        <div id="cycleResult" class="muted" style="margin-top:12px;"></div>
+      </div>
+      <div class="card">
+        <strong>Concern & Gejala Kesehatan</strong>
+        <textarea id="cycleConcern" rows="3" placeholder="Catat kram, jerawat hormonal, tidur, dll..." oninput="saveState()"></textarea>
+      </div>
+    </section>
+  </div>
+
+  <nav class="nav">
+    <button class="active" data-tab="home" onclick="switchTab('home', this)">Beranda</button>
+    <button data-tab="skincare" onclick="switchTab('skincare', this)">Skincare</button>
+    <button data-tab="move" onclick="switchTab('move', this)">Gerak</button>
+    <button data-tab="brain" onclick="switchTab('brain', this)">Otak</button>
+    <button data-tab="cycle" onclick="switchTab('cycle', this)">Siklus</button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = "daily_bloom_data_v1";
+    const QUOTES = [
+      "Konsistensi kecil setiap hari jauh lebih kuat daripada ledakan semangat sesaat.",
+      "Jeda sejenak sebelum merespons adalah bentuk kendali diri.",
+      "Tubuh yang dirawat dengan sabar akan membalasnya dengan energi yang stabil."
+    ];
+    const DEFAULT_STATE = {
+      water: 0,
+      quoteIdx: 0,
+      responseNote: "",
+      cycleStart: "",
+      cycleLength: 28,
+      cycleConcern: "",
+      skincare: [
+        { text: "Pembersih wajah pagi", done: false },
+        { text: "Moisturizer & sunscreen", done: false },
+        { text: "Double cleansing malam", done: false }
+      ],
+      move: [
+        { text: "Face yoga 3-5 menit", done: false },
+        { text: "Peregangan leher & bahu", done: false },
+        { text: "Jalan santai 15 menit", done: false }
+      ]
+    };
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || structuredClone(DEFAULT_STATE);
+    let timerSec = 180, timerInterval = null;
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll("section").forEach(s => s.classList.add("hidden"));
+      document.getElementById("tab-" + tab).classList.remove("hidden");
+      document.querySelectorAll(".nav button").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+    }
+
+    function changeWater(delta) {
+      state.water = Math.max(0, Math.min(16, (state.water || 0) + delta));
+      saveState();
+    }
+
+    function renderList(type, elId) {
+      const box = document.getElementById(elId);
+      box.innerHTML = "";
+      (state[type] || []).forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "check-item";
+        div.innerHTML = `<input type="checkbox" ${item.done ? "checked" : ""} onchange="toggleItem('${type}', ${idx})"><span>${item.text}</span>`;
+        box.appendChild(div);
+      });
+    }
+
+    function toggleItem(type, idx) {
+      state[type][idx].done = !state[type][idx].done;
+      saveState();
+    }
+
+    function addTask(type, inputId) {
+      const input = document.getElementById(inputId);
+      const val = input.value.trim();
+      if (!val) return;
+      state[type].push({ text: val, done: false });
+      input.value = "";
+      saveState();
+    }
+
+    function nextQuote() {
+      state.quoteIdx = ((state.quoteIdx || 0) + 1) % QUOTES.length;
+      saveState();
+    }
+
+    function updateCycle() {
+      state.cycleStart = document.getElementById("cycleStart").value;
+      state.cycleLength = Number(document.getElementById("cycleLength").value || 28);
+      saveState();
+    }
+
+    function renderCycle() {
+      const res = document.getElementById("cycleResult");
+      const home = document.getElementById("homeCycleSummary");
+      if (!state.cycleStart) {
+        res.textContent = "Masukkan tanggal HPHT untuk menghitung estimasi.";
+        return;
+      }
+      const start = new Date(state.cycleStart + "T00:00:00");
+      const len = Number(state.cycleLength || 28);
+      const nextPeriod = new Date(start.getTime() + len * 86400000);
+      const ovulation = new Date(nextPeriod.getTime() - 14 * 86400000);
+      const fmt = d => d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+      const text = `Haid berikutnya: ${fmt(nextPeriod)} • Perkiraan ovulasi: ${fmt(ovulation)}`;
+      res.textContent = text;
+      home.textContent = text;
+    }
+
+    function setTimer(sec) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerSec = sec;
+      document.getElementById("timerBtn").textContent = "Mulai";
+      renderTimer();
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById("timerBtn");
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        btn.textContent = "Mulai";
+      } else {
+        btn.textContent = "Jeda";
+        timerInterval = setInterval(() => {
+          if (timerSec > 0) { timerSec--; renderTimer(); }
+          else { clearInterval(timerInterval); timerInterval = null; btn.textContent = "Mulai"; }
+        }, 1000);
+      }
+    }
+
+    function renderTimer() {
+      const m = String(Math.floor(timerSec / 60)).padStart(2, "0");
+      const s = String(timerSec % 60).padStart(2, "0");
+      document.getElementById("timerDisplay").textContent = `${m}:${s}`;
+    }
+
+    function computeScore() {
+      const all = [...(state.skincare || []), ...(state.move || [])];
+      const done = all.filter(x => x.done).length;
+      const waterPart = Math.min(1, (state.water || 0) / 8);
+      const taskPart = all.length ? done / all.length : 0;
+      const pct = Math.round(((waterPart + taskPart) / 2) * 100);
+      document.getElementById("glowScore").textContent = `Skor ${pct}%`;
+    }
+
+    function renderAll() {
+      document.getElementById("waterText").textContent = `${state.water || 0} / 8 gelas`;
+      document.getElementById("quoteText").textContent = `"${QUOTES[(state.quoteIdx || 0) % QUOTES.length]}"`;
+      document.getElementById("responseNote").value = state.responseNote || "";
+      document.getElementById("cycleStart").value = state.cycleStart || "";
+      document.getElementById("cycleLength").value = state.cycleLength || 28;
+      document.getElementById("cycleConcern").value = state.cycleConcern || "";
+      renderList("skincare", "skincareList");
+      renderList("move", "moveList");
+      renderCycle();
+      renderTimer();
+      computeScore();
+    }
+
+    function saveState() {
+      state.responseNote = document.getElementById("responseNote").value;
+      state.cycleConcern = document.getElementById("cycleConcern").value;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+      if (typeof window.saveToCloud === "function") window.saveToCloud(state);
+    }
+
+    window.refreshDailyBloomUI = function() {
+      state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || state;
+      renderAll();
+    };
+
+    renderAll();
+  </script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBGmp9gKvze3hxGN7rdrQiZt5q-JUgS1yw",
+      authDomain: "daily-bloom-web.firebaseapp.com",
+      projectId: "daily-bloom-web",
+      storageBucket: "daily-bloom-web.firebasestorage.app",
+      messagingSenderId: "451455343716",
+      appId: "1:451455343716:web:31a9dad16c5d882666d371",
+      measurementId: "G-B44F9B82KJ"
+    };
+
+    const statusEl = document.getElementById("syncStatus");
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const DOC_REF = doc(db, "daily_bloom_users", "default_user");
+
+    window.saveToCloud = async function(dataObj) {
+      try {
+        await setDoc(DOC_REF, { ...dataObj, updatedAt: new Date().toISOString() });
+        statusEl.textContent = "Tersinkron ke Firebase";
+      } catch (e) {
+        statusEl.textContent = "Lokal saja (cek Firestore Rules)";
+        console.error(e);
+      }
+    };
+
+    window.loadFromCloud = async function() {
+      try {
+        const snap = await getDoc(DOC_REF);
+        if (snap.exists()) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(snap.data()));
+          window.refreshDailyBloomUI();
+          statusEl.textContent = "Terhubung ke Firebase";
+        } else {
+          statusEl.textContent = "Siap sinkron Firebase";
+        }
+      } catch (e) {
+        statusEl.textContent = "Mode lokal (Firestore belum aktif)";
+        console.error(e);
+      }
+    };
+
+    window.loadFromCloud();
+  </script>
+</body>
+</html>
